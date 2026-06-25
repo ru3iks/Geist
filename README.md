@@ -290,12 +290,6 @@ Geist/
 
 > 🚧 Build instructions will be added as each subsystem is completed.
 
-### Hardware
-1. Open `hardware/Geist.kicad_pro` in KiCad 9.0+
-2. Generate Gerbers and order from JLCPCB or PCBWay (2-layer, 1.6mm, 1oz copper)
-3. Source components from LCSC/Mouser/Digikey (see BOM above)
-4. Hand-solder with hot air station (TSSOP/QFN packages) and soldering iron (0805 passives, connectors)
-
 ### Firmware
 ```bash
 # Prerequisites: Rust toolchain + ESP32 target
