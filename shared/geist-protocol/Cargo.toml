@@ -1,0 +1,15 @@
+[package]
+name = "geist-protocol"
+version = "0.1.0"
+edition = "2021"
+description = "Wire protocol between the Geist companion app and the Geist firmware (no_std)"
+license = "MIT"
+
+[features]
+default = []
+# Enables Vec-returning helpers for the desktop app. Firmware leaves this off.
+std = ["postcard/use-std", "serde/std"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive"] }
+postcard = { version = "1", default-features = false }

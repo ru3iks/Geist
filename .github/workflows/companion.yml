@@ -1,0 +1,58 @@
+name: Companion app
+
+on:
+  push:
+    paths: ["companion/**", "shared/**", ".github/workflows/companion.yml"]
+  pull_request:
+    paths: ["companion/**", "shared/**", ".github/workflows/companion.yml"]
+  workflow_dispatch:
+
+jobs:
+  shared-crates:
+    name: Test shared crates (protocol + DSP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - name: Test geist-protocol
+        run: cargo test --manifest-path shared/geist-protocol/Cargo.toml
+      - name: Test geist-dsp
+        run: cargo test --manifest-path shared/geist-dsp/Cargo.toml
+      - name: Check they build without std (like on the ESP32)
+        run: cargo check --manifest-path shared/geist-dsp/Cargo.toml --target thumbv7em-none-eabihf
+
+  windows:
+    name: Build Windows app
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: companion/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: companion/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: companion/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build installer
+        run: pnpm tauri build
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: geist-companion-windows
+          path: |
+            companion/src-tauri/target/release/bundle/nsis/*.exe
+            companion/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error

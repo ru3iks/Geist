@@ -304,12 +304,16 @@ espflash flash target/xtensa-esp32s3-none-elf/release/geist-firmware
 
 ### Companion App
 ```bash
-# Prerequisites: Rust, Node.js 18+, pnpm
+# Prerequisites: Rust, Node.js 22, pnpm
 cd companion
 pnpm install
 pnpm tauri dev     # development
 pnpm tauri build   # production binary
 ```
+
+Full instructions (including a no-tools install from GitHub Actions) are in
+[`companion/README.md`](companion/README.md). The app ↔ device protocol is
+documented in [`shared/PROTOCOL.md`](shared/PROTOCOL.md).
 
 ---
 
