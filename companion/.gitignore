@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# The app is a binary: pin its dependency versions.
+!src-tauri/Cargo.lock

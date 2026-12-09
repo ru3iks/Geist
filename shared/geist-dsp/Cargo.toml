@@ -1,0 +1,11 @@
+[package]
+name = "geist-dsp"
+version = "0.1.0"
+edition = "2021"
+description = "EQ filter design and spectrum analysis shared by the Geist app and firmware (no_std)"
+license = "MIT"
+
+[dependencies]
+geist-protocol = { path = "../geist-protocol" }
+libm = "0.2"
+microfft = { version = "0.6", default-features = false, features = ["size-1024"] }

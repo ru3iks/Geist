@@ -1,0 +1,33 @@
+[package]
+name = "geist-companion"
+version = "0.1.0"
+description = "Desktop companion app for the Geist USB DAC"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+geist-protocol = { path = "../../shared/geist-protocol", features = ["std"] }
+geist-dsp = { path = "../../shared/geist-dsp" }
+serialport = { version = "4", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18"
+windows = { version = "0.101", features = [
+  "Foundation",
+  "Media_Control",
+  "Storage_Streams",
+  "Win32_System_WinRT",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
