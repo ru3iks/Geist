@@ -24,6 +24,14 @@
 | Firmware | **Not written yet.** The architecture below is the plan |
 | Enclosure | **Early draft** |
 
+<div align="center">
+
+<img src="docs/concept-render.png" alt="Concept render of Geist with the lid lifted off, showing the board in its tray" width="720">
+
+*Concept render, not built. The tray is from the Fusion model; the lid, controls and USB opening are a concept.*
+
+</div>
+
 ![Geist board render](Geist.png)
 
 ---
