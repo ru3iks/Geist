@@ -470,9 +470,9 @@ Step  │ Location             │ Voltage / Data                │ Domain
       │ (buffer)             │                               │
   8   │ OPA1656 U5B output   │ -1.48V → OUT_L- (cold)        │ Analog
       │ (inverter)           │                               │
-  9   │ After R13/R12 (2.2Ω) │ +1.30V / -1.30V               │ Analog
+  9   │ After R13/R12 (2.2Ω) │ +1.305V / -1.305V             │ Analog
       │                      │ (with a 32Ω load)             │
-  10  │ Headphone driver     │ ΔV = (+1.30) − (−1.30)        │ Acoustic
+  10  │ Headphone driver     │ ΔV = (+1.305) − (−1.305)      │ Acoustic
       │ (32Ω, balanced)      │    = 2.61V differential       │  → sound
       │                      │ → driver cone moves,          │
       │                      │   compresses air, you hear it │
