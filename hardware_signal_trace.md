@@ -266,27 +266,27 @@ samples ───►│ Interpolation│───►│ Delta-   │───►
 
 ### The Output
 
-The OUTL and OUTR pins output a **single-ended analog voltage** centered at roughly half the internal analog supply (~1.55V DC bias), with the audio signal swinging above and below that bias point:
+The OUTL and OUTR pins output a **single-ended analog voltage centred on 0V**. The PCM5102A makes its own negative rail (see below), so its output swings above and below ground with no DC bias:
 
 ```
-Voltage at OUTL pin (playing a sine wave):
+Voltage at OUTL pin (playing a full-scale sine wave):
 
-  ~2.65V  ─ ─ ─╲─ ─ ─ ─ ─ ─ ─ ─╲─ ─ ─ ─ ─ ─     peak
+  +2.97V  ─ ─ ─╲─ ─ ─ ─ ─ ─ ─ ─╲─ ─ ─ ─ ─ ─     peak
                ╱ ╲             ╱ ╲
               ╱   ╲           ╱   ╲
-  ~1.55V ───╱─────╲─────────╱─────╲──────────     DC bias (quiescent)
+      0V ───╱─────╲─────────╱─────╲──────────     ground (quiescent)
            ╱       ╲       ╱       ╲
           ╱         ╲     ╱         ╲
-  ~0.45V ╱───────────╲───╱───────────╲────────     trough
+  -2.97V ╱───────────╲───╱───────────╲────────     trough
                       ╲╱
 
-  Full-scale output: ~2.1 Vrms (specified in the datasheet)
+  Full-scale output: 2.1 Vrms = 2.97V peak (specified in the datasheet)
 ```
 
 This signal has three properties:
-1. It rides on a **DC offset** (~1.55V) — this bias must be removed before it reaches headphones, or it would push the driver cone to one side permanently and waste power as heat.
+1. It is **ground-centred**, so there is no DC offset to remove and no DC-blocking capacitors are needed.
 2. It's **single-ended** — referenced to ground. The signal voltage moves, ground stays at 0V.
-3. It's relatively **high-impedance** — the PCM5102A's output stage can't drive a headphone directly with any authority. It needs a buffer.
+3. It's a **line-level output**, rated for loads of 1 kΩ and up. It can't drive headphones directly, so it needs a buffer.
 
 This is where the op-amps come in.
 
@@ -294,7 +294,7 @@ This is where the op-amps come in.
 
 The PCM5102A has its own tiny charge pump inside, separate from the LM27762. The external capacitors on CAPP (C10: 2.2µF) and CAPM (C11: 2.2µF) are the flying and output capacitors for this internal pump. It generates a negative voltage (VNEG) that powers the DAC's internal analog output stage, giving it enough voltage swing to reach the full ±2.1 Vrms output.
 
-> This is why the PCM5102A datasheet says you don't need a negative supply externally — it makes its own. But its output stage is weak (high impedance), which is why you still need the external OPA1656 op-amps to drive headphones.
+> This is why the PCM5102A datasheet says you don't need a negative supply externally — it makes its own. But its output stage is only rated for line-level loads (1 kΩ and up), which is why you still need the external OPA1656 op-amps to drive headphones.
 
 ---
 
@@ -350,7 +350,7 @@ Each channel uses one OPA1656 package. One half buffers the DAC output (positive
                         │       U5B: Inverting Amplifier
                         │       (Gain = -1)
                         │
-                        │    R8: 10kΩ (input)
+                        │    R8: 10kΩ (input, fed from OUT_L+)
                         ├────┤►──────────┐
                         │                │
                         │         ┌──────▼──┐
@@ -362,7 +362,7 @@ Each channel uses one OPA1656 package. One half buffers the DAC output (positive
                         │    │      GND           │
                         │    │                    │
                         │    └────────┤►──────────┘
-                        │         R8: 10kΩ (feedback)
+                        │         R9: 10kΩ (feedback)
                         │
                         └──── -4.5V_Audio (V-)
 ```
@@ -370,12 +370,12 @@ Each channel uses one OPA1656 package. One half buffers the DAC output (positive
 **U5A — The Buffer (Non-Inverting, Gain = +1)**:
 The DAC output connects to the non-inverting (+) input. The output is wired directly back to the inverting (−) input — this is 100% negative feedback, which forces the output to exactly follow the input. Gain = 1. The signal is not amplified; it's **buffered**.
 
-*Why buffer if the gain is 1?* Because the OPA1656's output can deliver far more current than the PCM5102A's output pin. The DAC's output is high-impedance (~1kΩ source impedance) — it can barely push a few milliamps. The OPA1656's output impedance is a fraction of an ohm and can drive ~40mA. Headphones need current, especially low-impedance IEMs. The buffer provides that current without loading the DAC.
+*Why buffer if the gain is 1?* Because the OPA1656's output can deliver far more current than the PCM5102A's output pin. The DAC's output is rated for loads of 1 kΩ and up, so it can only supply a few milliamps. The OPA1656 is specified for around 100mA of output current. Headphones need current, especially low-impedance IEMs. The buffer provides that current without loading the DAC.
 
 **U5B — The Inverter (Gain = −1)**:
-This takes the same DAC signal and creates a phase-inverted copy. Two equal resistors (both R8: 10kΩ) form a classic inverting amplifier. The gain is −R_feedback / R_input = −10k/10k = **−1**. The output is the exact mirror image of the input — when U5A outputs +0.5V, U5B outputs −0.5V.
+This takes the buffered signal from U5A and creates a phase-inverted copy. Two equal resistors (R8 and R9, both 10kΩ) form a classic inverting amplifier. The gain is −R_feedback / R_input = −10k/10k = **−1**. The output is the exact mirror image of the input — when U5A outputs +0.5V, U5B outputs −0.5V.
 
-The non-inverting (+) input of U5B is tied to GND. This sets the DC operating point at 0V — the op-amp inverts around ground. This also means **the DC bias from the DAC output (~1.55V) is removed** by this stage. The inverting amplifier's virtual ground at the (−) input naturally rejects DC offset. For U5A (the buffer), you'd typically use a DC-blocking capacitor on the output to remove the bias before reaching the headphone. 
+The non-inverting (+) input of U5B is tied to GND, so it inverts around 0V. The DAC output is already ground-centred, so both outputs idle at 0V, apart from a small offset from the DAC and op-amps.
 
 > **The ±4.5V supply rails** are why the LM27762 charge pump exists. If the op-amps only had a positive supply (say, +5V and GND), the output could only swing from ~0V to ~3.5V — it would clip the negative half of the audio waveform. With ±4.5V rails, the output can swing from roughly −3.8V to +3.8V (accounting for ~0.7V headroom to each rail), giving a clean, symmetrical waveform with no clipping.
 
@@ -385,34 +385,36 @@ The OPA1656 is characterised by:
 
 | Parameter | Value | Why It Matters |
 |---|---|---|
-| Input noise voltage | 2.8 nV/√Hz | Exceptionally quiet — below the noise floor of the PCM5102A itself. The amp won't add audible hiss. |
-| THD+N | 0.000025% (−132 dB) | Distortion is ~50 dB below what human ears can detect. The amp is transparent. |
-| GBW (Gain-Bandwidth) | 28 MHz | Can accurately track signals up to hundreds of kHz — massively overqualified for 20kHz audio, which ensures zero phase distortion in the audible band. |
-| Output current | ±40 mA | Enough to drive low-impedance IEMs (like your Titan S2 at 12Ω) to deafening levels. |
+| Input noise voltage | 2.9 nV/√Hz at 10 kHz | Exceptionally quiet — below the noise floor of the PCM5102A itself. The amp won't add audible hiss. |
+| THD+N | 0.000029% (−131 dB) at 1 kHz | Distortion is ~50 dB below what human ears can detect. The amp is transparent. |
+| GBW (Gain-Bandwidth) | 53 MHz | Can accurately track signals up to hundreds of kHz — massively overqualified for 20kHz audio, which ensures zero phase distortion in the audible band. |
+| Output current | ~100 mA (typical) | Enough to drive low-impedance IEMs (like your Titan S2 at 12Ω) to deafening levels. |
 | Supply range | ±2.25V to ±18V | Comfortable at ±4.5V with plenty of margin. |
 
 ---
 
 ## Stage 6 — The Output Jacks
 
-### The 10Ω Series Resistors (R12, R13, R14, R15)
+### The 2.2Ω Series Resistors (R12, R13, R14, R15)
 
-Before the signals reach the jacks, each line passes through a 10Ω resistor:
+Before the signals reach the jacks, each line passes through a 2.2Ω resistor:
 
 ```
-  OUT_L+  ───┤ R12: 10Ω ├──── pin on J2 (4.4mm Pentaconn)
-  OUT_L-  ───┤ R13: 10Ω ├──── pin on J2
-  OUT_R+  ───┤ R14: 10Ω ├──── pin on J2
-  OUT_R-  ───┤ R15: 10Ω ├──── pin on J2
+  OUT_L+  ───┤ R13: 2.2Ω ├──── J2 pin 1 (4.4mm) and J3 pin 1 (3.5mm)
+  OUT_L-  ───┤ R12: 2.2Ω ├──── J2 pin 2
+  OUT_R+  ───┤ R15: 2.2Ω ├──── J2 pin 3 (4.4mm) and J3 pin 2 (3.5mm)
+  OUT_R-  ───┤ R14: 2.2Ω ├──── J2 pin 4
 ```
 
-These resistors serve two purposes:
+What they do:
 
-1. **Short-circuit protection**: If the headphone plug is inserted or removed while the amp is live, the tip momentarily shorts to the sleeve (ground). Without series resistance, the op-amp's output would be forced directly to ground — essentially driving into 0Ω. The OPA1656 would current-limit internally but could still experience thermal stress. The 10Ω resistor limits the short-circuit current to 4.5V / 10Ω = 450mA, well within safe bounds.
+1. **Cable capacitance isolation**: Headphone cables have capacitance (~100–500pF for a 1.2m cable). A capacitive load on an op-amp output can make the feedback loop unstable and oscillate at ultrasonic frequencies. A small series resistor helps separate that capacitance from the feedback loop. Stability with 2.2Ω still has to be checked on a real board.
 
-2. **Cable capacitance isolation**: Headphone cables are coaxial wires — they have capacitance (~100–500pF for a 1.2m cable). A capacitive load on an op-amp output can cause the feedback loop to become unstable and oscillate at ultrasonic frequencies. The 10Ω resistor decouples the cable capacitance from the op-amp's feedback loop, preventing oscillation.
+2. **Low output impedance**: Keeping the value small limits its effect on low-impedance IEMs. The balanced output has two resistors in the path (4.4Ω total), the single-ended output has one (2.2Ω).
 
-> At 10Ω, the power loss is negligible. Driving 12Ω IEMs, the 10Ω resistor adds ~45% to the source impedance, which could slightly affect the IEM's frequency response (damping factor). If you find the bass getting loose, you could lower these to 4.7Ω. For 32Ω+ headphones, 10Ω is perfect.
+> **These resistors do not provide short-circuit protection.** On their own, 2.2Ω across a 4.5V rail would allow about 2A. If a plug briefly shorts an output to ground, the OPA1656's own current limit is what protects it.
+
+> **Effect on level**: into a 12Ω IEM the balanced output keeps 12 / (12 + 4.4) = 73% of its voltage (−2.7 dB), and into 32Ω it keeps 88% (−1.1 dB). Single-ended, the figures are 85% and 94%. If an IEM's impedance varies with frequency, a higher source resistance changes its frequency response more, which is the reason to keep these values low.
 
 ### The 4.4mm Pentaconn Balanced Jack (J2)
 
@@ -434,29 +436,27 @@ The headphone's balanced amplifier (or balanced IEM cable) receives L+ and L−,
 ```
   J3 — 3.5mm TRS (3-pole)
   ┌──────────────────────────────┐
-  │  Tip    → Left signal        │ ← from OUT_L+ (or DAC_LEFT direct)
-  │  Ring   → Right signal       │ ← from OUT_R+ (or DAC_RIGHT direct)
+  │  Tip    → Left signal        │ ← from OUT_L+ via R13
+  │  Ring   → Right signal       │ ← from OUT_R+ via R15
   │  Sleeve → GND                │
   └──────────────────────────────┘
 ```
 
 For single-ended output, only the positive phase (the buffered, non-inverted signal) is used. The cold/inverted phase is left unconnected for this jack.
 
-> **Design consideration**: If you're tapping the buffered output (OUT_L+, OUT_R+) for the 3.5mm jack, be aware it still carries the DAC's DC bias (~1.55V). You'll need **DC-blocking capacitors** in the signal path to the 3.5mm jack — otherwise you'd push DC current through the headphone driver. A 100µF or 220µF electrolytic in series with each signal line would work. The capacitor forms a high-pass filter with the headphone impedance, with a cutoff frequency well below 20Hz (220µF into 12Ω = fc ≈ 60Hz — you may want to go larger, or use the approach below).
-
-> Alternatively, a more elegant solution: **AC-couple at the DAC output** before the op-amp stage, so the op-amps operate around a 0V DC bias from the start. This means both the balanced and single-ended outputs would be DC-free without extra components at the jacks.
+> **No DC-blocking capacitors needed**: the 3.5mm jack is fed from the buffered outputs (OUT_L+, OUT_R+), which are centred on 0V because the PCM5102A's output is ground-centred. Only a small offset from the DAC and op-amps remains. Measure it on the first board before plugging in headphones.
 
 ---
 
 ## The Complete Voltage Journey — One Audio Sample
 
-Here is the life of a single audio sample — say, a 24-bit value representing a +0.5V peak in a sine wave on the left channel:
+Here is the life of a single audio sample — a 24-bit value at half of full scale on the left channel. Voltages are calculated, not measured:
 
 ```
 Step  │ Location             │ Voltage / Data                │ Domain
 ──────┼──────────────────────┼───────────────────────────────┼────────
-  1   │ PC audio engine      │ 0x3FFFFF (integer, ≈ +0.5V   │ Software
-      │                      │  at full-scale = 2.1Vrms)     │
+  1   │ PC audio engine      │ 0x3FFFFF (integer, half of     │ Software
+      │                      │  full scale; FS = 2.97V peak)  │
   2   │ USB cable (D+/D-)    │ NRZI-encoded differential     │ Digital
       │                      │ bit pattern in isoch. packet   │
   3   │ ESP32 USB DMA buffer │ 0x3FFFFF in RAM at address    │ Digital
@@ -465,17 +465,15 @@ Step  │ Location             │ Voltage / Data                │ Domain
       │                      │ 0011 1111 1111 1111 1111 1111 │ (3.3V logic)
   5   │ PCM5102A internal    │ Delta-sigma bitstream: a      │ Digital
       │                      │ rapid 1/0 pattern at 6.144MHz │
-  6   │ PCM5102A OUTL pin    │ +2.05V (on 1.55V bias)        │ Analog
-      │                      │ = +0.5V audio + 1.55V DC      │
-  7   │ OPA1656 U5A output   │ +2.05V → OUT_L+ (hot)         │ Analog
+  6   │ PCM5102A OUTL pin    │ +1.48V (centred on 0V)        │ Analog
+  7   │ OPA1656 U5A output   │ +1.48V → OUT_L+ (hot)         │ Analog
       │ (buffer)             │                               │
-  8   │ OPA1656 U5B output   │ -0.50V → OUT_L- (cold)        │ Analog
-      │ (inverter)           │ (DC bias rejected by          │
-      │                      │  virtual ground topology)      │
-  9   │ After R12/R13 (10Ω)  │ +2.04V / -0.49V              │ Analog
-      │                      │ (tiny drop across resistor)    │
-  10  │ Headphone driver     │ ΔV = (+2.04) − (−0.49)        │ Acoustic
-      │ (balanced IEM)       │    = 2.53V differential       │  → sound
+  8   │ OPA1656 U5B output   │ -1.48V → OUT_L- (cold)        │ Analog
+      │ (inverter)           │                               │
+  9   │ After R13/R12 (2.2Ω) │ +1.30V / -1.30V               │ Analog
+      │                      │ (with a 32Ω load)             │
+  10  │ Headphone driver     │ ΔV = (+1.30) − (−1.30)        │ Acoustic
+      │ (32Ω, balanced)      │    = 2.61V differential       │  → sound
       │                      │ → driver cone moves,          │
       │                      │   compresses air, you hear it │
 ```
@@ -503,11 +501,11 @@ Everything described above only works cleanly if the PCB layout respects the ele
                             │ (U4)      │     digital input side faces left,
                             └───────────┘     analog output side faces right
 
-  Bottom layer: UNBROKEN ground copper pour across the entire board.
-  No splits, no cuts, no traces on the ground plane.
+  Bottom layer: ground copper pour across the board, no split grounds.
+  Only a few short traces cross it.
 ```
 
-**Why no split ground?** A common myth says you should split the ground into "digital ground" and "analog ground." In reality, a split forces return currents to take long, indirect paths around the gap — creating exactly the ground loop antenna you were trying to avoid. A **solid, unbroken ground plane** allows every return current to flow directly underneath its source trace (the path of least inductance), minimising loop area and therefore minimising radiated and received noise.
+**Why no split ground?** A common myth says you should split the ground into "digital ground" and "analog ground." In reality, a split forces return currents to take long, indirect paths around the gap — creating exactly the ground loop antenna you were trying to avoid. A **solid ground plane** allows every return current to flow directly underneath its source trace (the path of least inductance), minimising loop area and therefore minimising radiated and received noise.
 
 **Why zonal segregation on the top layer?** The noise coupling you're fighting isn't through the ground — it's through **electromagnetic radiation** from digital traces and **capacitive coupling** between adjacent traces. By keeping all high-speed switching (ESP32's 240MHz clock, SPI bus, USB) physically far from the sensitive analog traces (DAC output, op-amp inputs), you reduce the field strength at the analog traces to negligible levels. Distance is your most effective shield.
 
