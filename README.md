@@ -18,7 +18,7 @@
 
 | Part | State |
 |---|---|
-| Schematic and PCB | **Done.** 2-layer board, 0 design-rule errors, Gerbers in [`Gerber/`](Gerber/). Not fabricated yet |
+| Schematic and PCB | **In revision: fixing wiring faults found in review.** 2-layer board, not fabricated yet. The Gerbers in [`Gerber/`](Gerber/) predate these fixes, so don't order from them |
 | Companion app (Windows) | **Working.** Visualizer, now playing, 10-band EQ editor, and a mock device for use without hardware |
 | Shared Rust crates | **Working.** Device protocol and DSP library, `no_std` |
 | Firmware | **Not written yet.** The architecture below is the plan |
@@ -124,7 +124,7 @@ Bottom layer: ground copper pour, no split grounds.
 
 - **Solid Ground Plane** — No split grounds. The bottom layer is a single ground pour with only a few short traces crossing it, which allows return currents to flow directly beneath their source traces (path of least inductance), minimizing loop area and radiated noise. This is the modern best practice endorsed by TI, Analog Devices, and EMC engineers — not the outdated "split and bridge" approach.
 
-- **Close Decoupling** — Bypass capacitors sit near the power pins of the ICs they serve, to keep trace inductance low.
+- **Close Decoupling (being fixed)** — Bypass capacitors should sit right at the power pins of the ICs they serve, to keep trace inductance low. The current layout misses this: the ESP32-S3's nearest one is about 43 mm away. They are being moved in this revision.
 
 - **Antenna Isolation** — The ESP32's antenna sits at the board edge with a keepout zone beneath it. No copper, no traces, no components under the antenna.
 
